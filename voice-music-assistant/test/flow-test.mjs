@@ -138,8 +138,8 @@ async function runTests() {
   });
 
   // 8. 模型 JSON 解析鲁棒性
-  await test('model.js - JSON 解析鲁棒性', async () => {
-    const { parseModelOutput } = require('../src/model.js');
+  await test('brain.js - JSON 解析鲁棒性', async () => {
+    const { parseModelOutput } = require('../src/brain.js');
 
     // 测试正常 JSON
     const normal = parseModelOutput('{"say":"你好","play":[],"reason":"test","segue":"ok"}');
@@ -169,8 +169,8 @@ async function runTests() {
   });
 
   // 9. 意图分流
-  await test('router.js - 意图分流', async () => {
-    const { route } = require('../src/router.js');
+  await test('brain.js - 意图分流', async () => {
+    const { route } = require('../src/brain.js');
 
     assert(route('放首歌').intent === 'music', '"放" 应识别为 music');
     assert(route('听歌').intent === 'music', '"听" 应识别为 music');

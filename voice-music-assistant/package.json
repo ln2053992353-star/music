@@ -2,7 +2,7 @@
   "name": "voice-music-assistant",
   "version": "1.0.0",
   "description": "个性化语音音乐AI助手系统",
-  "main": "src/index.js",
+  "main": "src/server.js",
   "type": "commonjs",
   "scripts": {
     "start": "node src/index.js",
