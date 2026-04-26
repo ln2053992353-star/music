@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voice Music Assistant</title>
+  <style>
+    /* ─── Reset & Base ─────────────────────────── */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f14;
+      color: #e0e0e8;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ─── Autoplay Overlay ─────────────────────── */
+    #autoplay-overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      background: rgba(15,15,20,0.95);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 20px; cursor: pointer;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #autoplay-overlay.hidden {
+      opacity: 0; visibility: hidden; pointer-events: none;
+    }
+    #autoplay-overlay .icon {
+      font-size: 64px; width: 120px; height: 120px;
+      border-radius: 60px;
+      background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+      display: flex; align-items: center; justify-content: center;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 20px rgba(108,92,231,0.3); }
+      50% { transform: scale(1.05); box-shadow: 0 0 40px rgba(108,92,231,0.6); }
+    }
+    #autoplay-overlay h2 { font-size: 22px; font-weight: 500; }
+    #autoplay-overlay p { font-size: 14px; color: #888; }
+
+    /* ─── Header ────────────────────────────────── */
+    header {
+      padding: 14px 20px;
+      background: #1a1a24;
+      border-bottom: 1px solid #2a2a3a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { font-size: 18px; font-weight: 600; }
+    .status {
+      font-size: 12px; padding: 4px 12px;
+      border-radius: 10px;
+      background: #2a2a3a; color: #888;
+    }
+    .status.connected { background: #00b894; color: #fff; }
+
+    /* ─── Chat Area ─────────────────────────────── */
+    #chat-area {
+      flex: 1; overflow-y: auto; padding: 16px 20px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .msg {
+      max-width: 80%; padding: 10px 14px;
+      border-radius: 12px; font-size: 14px; line-height: 1.5;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .msg.user {
+      align-self: flex-end;
+      background: #6c5ce7; color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: #1e1e2e; color: #d0d0e0;
+      border-bottom-left-radius: 4px;
+    }
+    .msg .meta { font-size: 11px; color: #888; margin-top: 4px; }
+    .msg .song-recs {
+      margin-top: 8px; padding-top: 8px;
+      border-top: 1px solid #2a2a3a;
+      font-size: 13px; color: #a29bfe;
+    }
+    .msg .segue {
+      margin-top: 6px; font-style: italic;
+      color: #888; font-size: 12px;
+    }
+    .typing {
+      align-self: flex-start; color: #888; font-size: 13px;
+      padding: 8px 14px;
+    }
+
+    /* ─── Input ─────────────────────────────────── */
+    #input-bar {
+      padding: 12px 20px 16px;
+      background: #1a1a24;
+      border-top: 1px solid #2a2a3a;
+      display: flex; gap: 10px;
+    }
+    #input-bar input {
+      flex: 1; padding: 10px 14px; border: none;
+      border-radius: 8px; font-size: 14px;
+      background: #2a2a3a; color: #e0e0e8;
+      outline: none;
+    }
+    #input-bar input::placeholder { color: #666; }
+    #input-bar button {
+      padding: 10px 20px; border: none;
+      border-radius: 8px; font-size: 14px;
+      background: #6c5ce7; color: #fff;
+      cursor: pointer; transition: background 0.2s;
+    }
+    #input-bar button:hover { background: #5a4bd1; }
+    #input-bar button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ─── Now Playing ───────────────────────────── */
+    #now-playing {
+      padding: 10px 20px;
+      background: #1a1a24;
+      border-top: 1px solid #2a2a3a;
+      display: none;
+      align-items: center; gap: 12px;
+      font-size: 13px;
+    }
+    #now-playing .np-indicator {
+      width: 8px; height: 8px;
+      border-radius: 4px;
+      background: #00b894;
+      animation: blink 1s ease-in-out infinite;
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    /* ─── Scrollbar ─────────────────────────────── */
+    #chat-area::-webkit-scrollbar { width: 4px; }
+    #chat-area::-webkit-scrollbar-track { background: transparent; }
+    #chat-area::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+
+    /* ─── Music Note Animation ──────────────────── */
+    .music-note { display: inline-block; animation: float 2s ease-in-out infinite; }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  </style>
+</head>
+<body>
+
+<!-- ═══ Autoplay Overlay ═══ -->
+<div id="autoplay-overlay">
+  <div class="icon">🎵</div>
+  <h2>点击任意位置开始</h2>
+  <p>点击后即可激活语音播放功能</p>
+</div>
+
+<!-- ═══ Header ═══ -->
+<header>
+  <h1>🎵 小音 · 语音音乐助手</h1>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button id="sync-starred-btn" style="font-size:11px;padding:3px 10px;border:none;border-radius:6px;background:#2a2a3a;color:#a29bfe;cursor:pointer">❤️ 同步歌单</button>
+    <span id="status-badge" class="status">连接中...</span>
+  </div>
+</header>
+
+<!-- ═══ Chat ═══ -->
+<div id="chat-area">
+  <div class="msg assistant">
+    你好呀，我是小音 🎶<br>
+    跟我说句话，或者告诉我你想听什么歌吧！
+    <div class="meta">小音 · 刚刚</div>
+  </div>
+</div>
+
+<!-- ═══ Now Playing ═══ -->
+<div id="now-playing">
+  <span class="np-indicator"></span>
+  <span id="np-text">正在播放...</span>
+</div>
+
+<!-- ═══ Input ═══ -->
+<div id="input-bar">
+  <input id="chat-input" type="text" placeholder="说点什么...（按 Enter 发送）" />
+  <button id="send-btn" disabled>发送</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// 主应用逻辑
+// ═══════════════════════════════════════════════════
+
+(function() {
+  'use strict';
+
+  // ─── DOM refs ─────────────────────────────────
+  const overlay = document.getElementById('autoplay-overlay');
+  const chatArea = document.getElementById('chat-area');
+  const input = document.getElementById('chat-input');
+  const sendBtn = document.getElementById('send-btn');
+  const statusBadge = document.getElementById('status-badge');
+  const nowPlaying = document.getElementById('now-playing');
+  const npText = document.getElementById('np-text');
+
+  // ─── State ────────────────────────────────────
+  let audioCtx = null;
+  let isAudioReady = false;   // 用户是否已交互过
+  let ws = null;
+
+  // ═══════════════════════════════════════════════
+  // AudioTimeline — 音频播放时序控制
+  // ═══════════════════════════════════════════════
+  class AudioTimeline {
+    /**
+     * 按顺序播放 TTS → 过渡语 → 音乐
+     * @param {Object} response - { say, play, segue }
+     */
+    async play(response) {
+      // 1. 播 TTS（say 文本）
+      if (response.say) {
+        showNowPlaying('正在说话...');
+        await this.playTTS(response.say);
+      }
+
+      // 2. 播过渡语（segue）
+      if (response.segue) {
+        await this.playTTS(response.segue);
+      }
+
+      // 3. 播音乐列表
+      if (response.play && response.play.length > 0) {
+        for (const item of response.play) {
+          showNowPlaying(`🔍 搜索：${item.query}`);
+          await this.playMusic(item);
+        }
+      }
+
+      hideNowPlaying();
+    }
+
+    /**
+     * TTS 播放（使用 Web Speech API）
+     * 这是浏览器原生支持的语音合成，无需服务端
+     */
+    playTTS(text) {
+      return new Promise((resolve) => {
+        if (!window.speechSynthesis) {
+          // 不支持 Speech API 时直接跳过
+          resolve();
+          return;
+        }
+
+        // 避免上一次合成未结束
+        window.speechSynthesis.cancel();
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'zh-CN';
+        utterance.rate = 1.0;
+        utterance.pitch = 1.0;
+        utterance.volume = 1.0;
+
+        utterance.onend = resolve;
+        utterance.onerror = () => resolve(); // 错误也不阻塞
+
+        window.speechSynthesis.speak(utterance);
+      });
+    }
+
+    /**
+     * 播放音乐（真实：搜索 → 获取链接 → 播放）
+     */
+    async playMusic(item) {
+      // 显示正在搜索
+      showNowPlaying(`🔍 搜索：${item.query}`);
+      appendMusicRec(item);
+
+      try {
+        // 调用服务端搜索 + 获取播放链接
+        const resp = await fetch(`/api/music/play?q=${encodeURIComponent(item.query)}`);
+        if (!resp.ok) {
+          console.warn('[audio] 搜索失败，跳过播放:', item.query);
+          return;
+        }
+
+        const data = await resp.json();
+
+        if (!data.playUrl) {
+          console.warn('[audio] 无播放链接:', item.query);
+          return;
+        }
+
+        // 播放音频
+        return new Promise((resolve) => {
+          const audio = new Audio(data.playUrl);
+          audio.crossOrigin = 'anonymous';
+
+          showNowPlaying(`🎵 ${data.song.title} - ${data.song.artist}`);
+
+          audio.onended = () => {
+            console.log('[audio] 播放结束:', data.song.title);
+            resolve();
+          };
+          audio.onerror = (e) => {
+            console.warn('[audio] 播放失败:', data.song.title, e.message);
+            // 播放失败不阻塞后续
+            resolve();
+          };
+
+          // 处理自动播放策略
+          audio.play().catch(err => {
+            console.warn('[audio] play() 被拒绝:', err.message);
+            resolve();
+          });
+        });
+      } catch (err) {
+        console.error('[audio] 播放出错:', err.message);
+      }
+    }
+  }
+
+  const timeline = new AudioTimeline();
+
+  // ═══════════════════════════════════════════════
+  // WebSocket 连接
+  // ═══════════════════════════════════════════════
+  function connectWebSocket() {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+
+    ws = new WebSocket(wsUrl);
+
+    ws.onopen = () => {
+      console.log('[ws] 已连接');
+      statusBadge.textContent = '已连接';
+      statusBadge.classList.add('connected');
+      sendBtn.disabled = false;
+    };
+
+    ws.onclose = () => {
+      console.log('[ws] 断开');
+      statusBadge.textContent = '已断开';
+      statusBadge.classList.remove('connected');
+      sendBtn.disabled = true;
+      // 3 秒后重连
+      setTimeout(connectWebSocket, 3000);
+    };
+
+    ws.onerror = () => {
+      statusBadge.textContent = '连接失败';
+      statusBadge.classList.remove('connected');
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data);
+
+        if (msg.type === 'connected') {
+          console.log('[ws]', msg.message);
+          return;
+        }
+        if (msg.type === 'pong') return;
+        if (msg.type === 'routine_tip') {
+          appendMessage('assistant', `⏰ ${msg.message}`);
+          return;
+        }
+        if (msg.type === 'chat' && msg.say) {
+          // 移除 typing 指示
+          removeTyping();
+
+          // 显示助手回复
+          let html = msg.say;
+          if (msg.play && msg.play.length > 0) {
+            const songList = msg.play.map(p =>
+              `<span class="music-note">🎵</span> ${p.query} <small style="color:#888">— ${p.reason}</small>`
+            ).join('<br>');
+            html += `<div class="song-recs">${songList}</div>`;
+          }
+          if (msg.segue) {
+            html += `<div class="segue">💬 ${msg.segue}</div>`;
+          }
+          appendMessage('assistant', html);
+
+          // 播放音频（如果音频已激活就自动播，否则只显示）
+          if (isAudioReady) {
+            timeline.play(msg);
+          } else {
+            console.log('[audio] 等待用户交互后播放');
+          }
+        }
+      } catch (err) {
+        console.error('[ws] 消息解析错误:', err);
+      }
+    };
+  }
+
+  // ═══════════════════════════════════════════════
+  // 聊天
+  // ═══════════════════════════════════════════════
+
+  /** 发送消息 */
+  async function sendMessage() {
+    const text = input.value.trim();
+    if (!text) return;
+
+    // 确保音频已激活
+    await ensureAudioReady();
+
+    // 显示用户消息
+    appendMessage('user', text);
+    input.value = '';
+
+    // 显示 typing
+    showTyping();
+
+    // 通过 REST API 发送（同时也通过 WS 接收结果）
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input: text })
+      });
+
+      const data = await response.json();
+
+      // 移除 typing
+      removeTyping();
+
+      // 显示助手回复（始终用 REST 响应，不依赖 WS）
+      let html = data.say || '...';
+      if (data.play && data.play.length > 0) {
+        const songList = data.play.map(p =>
+          `<span class="music-note">🎵</span> ${p.query} <small style="color:#888">— ${p.reason}</small>`
+        ).join('<br>');
+        html += `<div class="song-recs">${songList}</div>`;
+      }
+      if (data.segue) {
+        html += `<div class="segue">💬 ${data.segue}</div>`;
+      }
+      appendMessage('assistant', html);
+
+      // 播放音频
+      if (isAudioReady) {
+        timeline.play(data);
+      }
+    } catch (err) {
+      console.error('[chat] 请求失败:', err);
+      removeTyping();
+      appendMessage('assistant', '抱歉，我好像出了点问题，稍后再试试吧。');
+    }
+  }
+
+  // ═══════════════════════════════════════════════
+  // Autoplay Policy 处理
+  // ═══════════════════════════════════════════════
+
+  /** 确保音频上下文已激活（需在用户手势中调用） */
+  async function ensureAudioReady() {
+    if (isAudioReady) return;
+
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume();
+    }
+
+    // 同时确保 Speech Synthesis 已初始化
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+
+    isAudioReady = true;
+    hideOverlay();
+
+    // 尝试播放最近一条消息的音频
+    const lastAssistantMsg = chatArea.querySelector('.msg.assistant:last-child');
+    if (lastAssistantMsg) {
+      // 如果有待播放的消息就用 timeline 播放
+      // 这里简化为直接播放最后一条
+    }
+  }
+
+  /** 隐藏 autoplay 遮罩 */
+  function hideOverlay() {
+    overlay.classList.add('hidden');
+  }
+
+  // ─── 全局点击激活 ─────────────────────────────
+  overlay.addEventListener('click', async () => {
+    await ensureAudioReady();
+  });
+
+  // 用户输入时也激活
+  input.addEventListener('focus', async () => {
+    await ensureAudioReady();
+  });
+
+  // ═══════════════════════════════════════════════
+  // UI 辅助函数
+  // ═══════════════════════════════════════════════
+
+  function appendMessage(role, html) {
+    const div = document.createElement('div');
+    div.className = `msg ${role}`;
+    div.innerHTML = html + `<div class="meta">${role === 'user' ? '你' : '小音'} · ${new Date().toLocaleTimeString()}</div>`;
+    chatArea.appendChild(div);
+    chatArea.scrollTop = chatArea.scrollHeight;
+  }
+
+  function appendMusicRec(item) {
+    // 在聊天中追加推荐信息（由 timeline.playMusic 调用）
+    appendMessage('assistant', `<span class="music-note">🎵</span> 正在播放：<strong>${item.query}</strong><br><small style="color:#888">${item.reason || ''}</small>`);
+  }
+
+  function showTyping() {
+    removeTyping();
+    const div = document.createElement('div');
+    div.className = 'typing';
+    div.id = 'typing-indicator';
+    div.textContent = '小音正在思考...';
+    chatArea.appendChild(div);
+    chatArea.scrollTop = chatArea.scrollHeight;
+  }
+
+  function removeTyping() {
+    const el = document.getElementById('typing-indicator');
+    if (el) el.remove();
+  }
+
+  function showNowPlaying(text) {
+    nowPlaying.style.display = 'flex';
+    npText.textContent = text;
+  }
+
+  function hideNowPlaying() {
+    nowPlaying.style.display = 'none';
+  }
+
+  // ═══════════════════════════════════════════════
+  // 事件绑定
+  // ═══════════════════════════════════════════════
+
+  sendBtn.addEventListener('click', sendMessage);
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  // ═══════════════════════════════════════════════
+  // 初始化
+  // ═══════════════════════════════════════════════
+
+  // 启动 WebSocket
+  connectWebSocket();
+
+  // ─── 红心歌单同步 ─────────────────────────────
+  document.getElementById('sync-starred-btn').addEventListener('click', async () => {
+    const btn = document.getElementById('sync-starred-btn');
+    btn.textContent = '⏳ 同步中...';
+    btn.disabled = true;
+    try {
+      const resp = await fetch('/api/music/starred');
+      const data = await resp.json();
+      btn.textContent = `✅ ${data.count} 首`;
+      appendMessage('assistant', `❤️ 已同步红心歌单，共 ${data.count} 首歌曲。AI 现在会根据你的真实收藏来推荐了！`);
+      setTimeout(() => { btn.textContent = '❤️ 同步歌单'; btn.disabled = false; }, 3000);
+    } catch {
+      btn.textContent = '❌ 同步失败';
+      setTimeout(() => { btn.textContent = '❤️ 同步歌单'; btn.disabled = false; }, 3000);
+    }
+  });
+
+  // 兜底：3 秒后不管 WS 状态如何都启用发送按钮
+  setTimeout(() => {
+    sendBtn.disabled = false;
+    if (statusBadge.textContent === '连接中...') {
+      statusBadge.textContent = '已就绪（离线模式）';
+    }
+  }, 3000);
+
+  console.log('🎵 Voice Music Assistant 前端已加载');
+  console.log('💡 点击屏幕任意位置激活音频播放');
+})();
+</script>
+
+</body>
+</html>

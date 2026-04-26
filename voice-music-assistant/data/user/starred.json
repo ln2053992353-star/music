@@ -1,0 +1,41 @@
+{
+  "songs": [
+    {
+      "id": "2098094827",
+      "title": "我在纽约打电话给你",
+      "artist": "魏如萱",
+      "album": "我在纽约打电话给你"
+    },
+    {
+      "id": "2758268698",
+      "title": "Baby Blue",
+      "artist": "Daniel Caesar",
+      "album": "Son Of Spergy"
+    },
+    {
+      "id": "3360788777",
+      "title": "Tru master",
+      "artist": "Blockbeats",
+      "album": "内心复杂"
+    },
+    {
+      "id": "3349260146",
+      "title": "新王母娘娘蟠桃会",
+      "artist": "LilWuKong",
+      "album": "五百个冬天"
+    },
+    {
+      "id": "3362088319",
+      "title": "早到的u",
+      "artist": "Gareth.T",
+      "album": "THE PROTÉGÉ"
+    },
+    {
+      "id": "3324822389",
+      "title": "闰土",
+      "artist": "叶霁晨",
+      "album": "攀讲"
+    }
+  ],
+  "syncedAt": "2026-04-26T14:10:17.182Z"
+}

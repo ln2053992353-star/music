@@ -1,0 +1,19 @@
+{
+  "name": "voice-music-assistant",
+  "version": "1.0.0",
+  "description": "个性化语音音乐AI助手系统",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node test/flow-test.mjs"
+  },
+  "dependencies": {
+    "axios": "^1.7.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.0",
+    "express": "^4.21.0",
+    "node-cron": "^3.0.3",
+    "ws": "^8.18.0"
+  }
+}
